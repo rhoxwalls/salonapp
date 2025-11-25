@@ -3,6 +3,8 @@ import Table from "../models/Table.js";
 // Asegura que la mesa esté ocupada por este mozo( o libre si va a abrir)
 
 export const ensureTableOwner = async (req, res, next)=>{
+  console.log(">>> req.user en ensureTableOwner:", req.user);
+
  try {
     const {tableId}  = req.params;
     const table = await Table.findById(tableId);

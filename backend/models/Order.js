@@ -5,12 +5,11 @@ const orderItemSchema = new mongoose.Schema(
     product: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Product",
-      require: true,
     },
-    name: { type: String, requiredd: true },
-    unitPrice: { type: Number, requiredd: true },
-    qty: { type: Number, required: true, min: 1 },
-    subtotal: { type: Number, required: true },
+    name: { type: String },
+    unitPrice: { type: Number, default:0 },
+    qty: { type: Number, default:0 },
+    subtotal: { type: Number, default:0 },
   },
   { _id: false }
 );
@@ -27,10 +26,11 @@ const orderSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
-    unitPrice: { type: Number, required: true, min: 1 },
-    subtotal: { type: Number, required: true },
+    items:[orderItemSchema],
+    status: { type: String, enum: ["open", "closed"], default: "open" },
+    total: { type: Number, default: 0 },
   },
-  { _id: false }
+  { timestamps: true }
 );
 
 export default mongoose.model("Order", orderSchema);

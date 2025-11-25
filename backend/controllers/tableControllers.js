@@ -11,10 +11,10 @@ export const openTable = async (req, res) => {
     const table = await Table.findById(tableId).session(session);
 
     if (!table) return res.status(404).json({ message: "Mesa no encontada" });
-    if (table.status === "occuped") {
+    if (table.status === "occupied") {
       return res.status(400).json({ message: "Esta mesa ya esta ocupada" });
     }
-
+    console.log("Usuario que abre la mesa:", req.user);
     const order = await Order.create(
       [
         {
@@ -28,24 +28,31 @@ export const openTable = async (req, res) => {
       { session }
     );
 
-    table.status = "occuppied";
+    table.status = "occupied";
     table.waiter = req.user._id;
     table.currentOrder = order[0]._id;
     table.openedAt = new Date();
-    await table.save({session});
+    await table.save({ session });
 
     await session.commitTransaction();
 
-    res.status(201).json({ table, oreder: order[0] });
+    res.status(201).json({ table, order: order[0] });
   } catch (e) {
     await session.abortTransaction();
-    res.status(500).json({ message: "Error al abrir mesa" });
+    console.error("Error al abrir mesa:", e);
+    res.status(500).json({ message: "Error al abrir mesa", error: e.message });
   } finally {
     session.endSession();
   }
 };
 
 export const getTables = async (req, res) => {
-    const tables = await Table.find().populate("waiter","username");
-    res.json(tables);
-}
+  try{
+  const tables = await Table.find()
+  .populate("waiter", "username")
+  .populate("currentOrder");
+  res.json(tables);
+  }catch (err){
+    res.status(500).json({message: "Error al obtener mesas", error: err.message});
+  }
+};

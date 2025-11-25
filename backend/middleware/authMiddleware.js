@@ -9,9 +9,17 @@ export const verifyToken = (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded; // guardamos el id del user
+     // 🔑 Normalizamos siempre el mismo formato
+    req.user = {
+      _id: decoded._id || decoded.id, // nos aseguramos que tenga _id
+      role: decoded.role,
+    };
+
+    console.log(">>> Usuario autenticado:", req.user);
     next();
   } catch (err) {
+        console.error("Error en verifyToken:", err.message);
+
     return res.status(401).json({ error: "Token inválido o expirado" });
   }
 };

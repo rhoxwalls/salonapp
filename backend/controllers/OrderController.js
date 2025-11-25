@@ -6,7 +6,7 @@ import Product from "../models/product.js";
 // Sugerencias de productos
 
 export const searchProducts = async (req, res) => {
-  const q = (create.query.q || "").trim();
+  const q = (req.query.q || "").trim();
   if (!q) return res.json([]);
 
   const results = await Product
@@ -34,40 +34,52 @@ export const addItem = async (req, res) => {
     const { tableId } = req.params;
     const { productId, qty } = req.body;
 
-    const table = await Table.findById(tableId).session(session);
-    if (!table || table.status !== "occuped")
-      return res.status(400).json({ message: "Mesa no disponible" });
-    if (String(table.waiter) !== String(req.user._id));
+    
+// Convertir a número explícitamente
+const qtyNum = Number(qty);
 
-    const order = await Order.findById(table.currentOreder).session(session);
+// Validar que sea un número válido y mayor que 0
+if (isNaN(qtyNum) || qtyNum <= 0) {
+  return res.status(400).json({ message: "Cantidad inválida" });
+}
+
+    const table = await Table.findById(tableId).session(session);
+    if (!table || table.status !== "occupied")
+      return res.status(400).json({ message: "Mesa no disponible" });
+    
+    if (String(table.waiter) !== String(req.user._id))
+      return res.status(403).json({ message: "Mesa atendida por otro mozo" });
+
+    const order = await Order.findById(table.currentOrder).session(session);
+
     if (!order || order.status !== "open")
       return res.status(400).json({ message: "Orden no disponible" });
 
-    const prodct = await Product.findById(productId).session(session);
-    if (!Product)
+    const product = await Product.findById(productId).session(session);
+    if (!product)
       return res.status(404).json({ message: "Producto no existe" });
-    if (!Product.stock <= 0)
+    if (product.stock <= 0)
       return res.status(400).json({ message: "Sin stock" });
-    if (qty < 1) return res.status(400).json({ message: "Cantidad invalida" });
+    if (qtyNum < 1) return res.status(400).json({ message: "Cantidad invalida" });
 
     // snapshot + push
 
     const line = {
-      product: Product._id,
-      name: Product.name,
-      unitePrice: Product.price,
-      qty,
-      subtotal: Product.price * qty,
+      product: product._id,
+      name: product.name,
+      unitPrice: product.price,
+      qtyNum,
+      subtotal: product.price * qtyNum,
     };
 
     order.items.push(line);
-    order.line = order.items.reduce((acc, it) => acc + it.subtotal, 0);
+    order.total = order.items.reduce((acc, it) => acc + it.subtotal, 0);
 
     await order.save({ session });
     await session.commitTransaction();
     res.status(201).json(order);
   } catch (e) {
-    await seesion.abortTransaction();
+    await session.abortTransaction();
     res.status(500).json({ message: "Error agregando item" });
   } finally {
     session.endSession();
@@ -84,21 +96,21 @@ export const removeItem = async (req, res) => {
     if (String(table.waiter) !== String(req.user._id))
       return res.status(403).json({ message: "Mesa atendida por otro mozo" });
 
-    const order = await Order.findById(table.currentOreder);
+    const order = await Order.findById(table.currentOrder);
     if (!order || order.status !== "open")
       return res.status(400).json({ message: "Orden no disponible" });
 
     const idx = parseInt(itemIndex, 10);
     if (isNaN(idx) || idx < 0 || idx >= order.items.length)
-      return rex.status(400).json({ message: "item inválido" });
+      return res.status(400).json({ message: "item inválido" });
 
     order.items.splice(idx, 1);
-    order.tota = order.items.reduce((acc, it) => acc + it.subtotal, 0);
+    order.total = order.items.reduce((acc, it) => acc + it.subtotal, 0);
     await order.save();
 
     res.json(order);
-  } catch {
-    res.status(500).json({ message: "Error qutando item" });
+  } catch (e){
+    res.status(500).json({ message: "Error quitando item" });
   }
 };
 
@@ -112,17 +124,17 @@ export const closeOrder = async (req, res) => {
 
     const table = await Table.findById(tableId).session(session);
     if (!table) return res.status(404).json({ message: "Mesa no encontrada" });
-    if (string(table.waiter) !== String(req.user._id))
-      return res.status(403).json({ nessage: "Mesa atendida por otro mozo" });
+    if (String(table.waiter) !== String(req.user._id))
+      return res.status(403).json({ message: "Mesa atendida por otro mozo" });
 
-    const order = await Order.findById(table.currentOreder).session(session);
+    const order = await Order.findById(table.currentOrder).session(session);
     if(!order || order.status !== "open")return res.status(400).json({message:"Orden no disponible"});
 
     // Verficacion de sotck antes de descontar
     for(const it of order.items){
-        const prod = await product.findById(it.prodcut).session(session);
+        const prod = await Product.findById(it.product).session(session);
         if(!prod) throw new Error(`Producto ${it.name} inexistente`);
-        if(prod.stock < it.qty){
+        if(prod.stock < it.qtyNum){
             throw new Error (`Stock insuficiente para ${it.name}`);
         }
     }
@@ -130,7 +142,7 @@ export const closeOrder = async (req, res) => {
     // Descuento de stock
     for(const it of order.items){
         const prod = await Product.findById(it.product).session(session);
-        prod.stock -= it.qty;
+        prod.stock -= it.qtyNum;
         await prod.save({session});
     }
 
@@ -138,13 +150,13 @@ export const closeOrder = async (req, res) => {
     order.status = "closed";
     order.closedAt = new Date();
     // generar invoice simple(timestamp + talbe)
-    order.invoiceNumber = `F-${String(order.table).slice(-4)}-${Date.now()}}`
+    order.invoiceNumber = `F-${String(order.table).slice(-4)}-${Date.now()}`
     await order.save({session});
 
     // Liberar mesa
     table.status = "free";
     table.waiter = null;
-    table.currentOreder = null;
+    table.currentOrder = null;
     table.openedAt = null;
     await table.save({session});
 
@@ -163,15 +175,15 @@ export const listInvoices = async (req,res)=>{
     const invoice = await Order.find({status:"closed"})
     .populate("table","number")
     .populate("waiter","username")
-    .sort({ceatedAt:-1});
-    res.josn(invoice);
+    .sort({createdAt:-1});
+    res.json(invoice);
 };
 
 // Obtener orden abierta de una mesa (para refrescar UI)
 export const getOpenOrderByTable = async (req,res)=>{
     const {tableId} = req.params;
-    const table = await table.findById(tableId);
-    if(!table || !table.currentOreder) return res.status(404).json({message:"Sin orden"});
-    const order = await Order.findById(table.currentOreder);
-    res.josn(order);
+    const table = await Table.findById(tableId);
+    if(!table || !table.currentOrder) return res.status(404).json({message:"Sin orden"});
+    const order = await Order.findById(table.currentOrder);
+    res.json(order);
 }

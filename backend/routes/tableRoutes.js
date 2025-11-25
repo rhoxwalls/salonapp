@@ -16,19 +16,19 @@ router.get("/products/search", verifyToken, isMozo, searchProducts);
 router.get("/invoices", verifyToken, isAdmin, listInvoices);
 
 // Abrir mesa (mozo)
-router.post("/:tableId/open", verifyToken, isMozo, ensureTableOwner, openTable);
+router.post("/tablesId/open", verifyToken, isMozo, ensureTableOwner, openTable);
 
 // Orden actual de la mesa
-router.get("/:tableId/order", verifyToken, isMozo, ensureTableOwner, getOpenOrderByTable);
+router.get("/tablesId/order", verifyToken, isMozo, ensureTableOwner, getOpenOrderByTable);
 
 // Agregar ítem
-router.post("/:tableId/items", verifyToken, isMozo, ensureTableOwner, addItem);
+router.post("/tablesId/items", verifyToken, isMozo, ensureTableOwner, addItem);
 
 // Quitar ítem por índice
-router.delete("/:tableId/items/:itemIndex", verifyToken, isMozo, ensureTableOwner, removeItem);
+router.delete("/tablesId/items/:itemIndex", verifyToken, isMozo, ensureTableOwner, removeItem);
 
 // Cerrar venta (descuenta stock)
-router.post("/:tableId/close", verifyToken, isMozo, ensureTableOwner, closeOrder);
+router.post("/tables/:id/close", verifyToken, isMozo, ensureTableOwner, closeOrder);
 
 
 export default router;

@@ -1,6 +1,6 @@
 import express from "express";
 import { verifyToken, isAdmin, isMozo } from "../middleware/authMiddleware.js";
-import Product from "../models/Product.js";
+import Product from "../models/product.js";
 
 const router = express.Router();
 
